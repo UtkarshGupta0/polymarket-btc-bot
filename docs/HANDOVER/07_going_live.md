@@ -1,6 +1,6 @@
 # 07 — Going Live
 
-This is the checklist for flipping from paper to live USDC trading. Do not skim.
+Live execution is disabled during runtime recovery. The checklist below describes the previous live workflow and is retained for reference.
 
 ## Prerequisites
 

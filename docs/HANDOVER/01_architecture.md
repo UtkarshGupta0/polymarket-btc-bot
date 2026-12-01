@@ -28,15 +28,12 @@ The bot's control flow is one function: `Bot._tick()` (in `bot.py`). It's called
 
 ```
 _tick():
-  1. _maybe_rollover_day()           # new UTC day → write daily summary
-  2. if window_ts changed:
-       _resolve_previous_trade()     # wait 2s, resolve at BTC close
-       _on_new_window()              # snapshot window_open_price, kick off market fetch
-  3. if in entry window AND reprice interval elapsed:
-       _evaluate_entry()             # place / reprice / cancel / hold
-  4. if pending trade AND seconds_remaining <= 3 AND not paper_hold:
-       cancel + refund (T-3s sweep)
-  5. sleep 0.5s (in entry window) or 2.0s (otherwise)
+  1. On rollover, snapshot the Binance open, clear the book and start discovery.
+  2. Track settlement of prior positions and poll Gamma for official outcomes.
+  3. Refresh the current book and apply paper trade-through fills.
+  4. At T-3s, cancel the working remainder and keep filled shares.
+  5. In the entry window, evaluate placement or replacement at reprice cadence.
+  6. Sleep 0.5s near close or 2.0s otherwise.
 ```
 
 The 5-second reprice cadence (`REPRICE_INTERVAL_SEC`) is what paces actual gate evaluations. The outer `_tick` runs more often to keep the dashboard snappy, but `_evaluate_entry` is rate-limited.
@@ -69,7 +66,7 @@ Binance depth5 WS  ───┘                                              │
                                                                           Dashboard /state
 ```
 
-The bot never asks Polymarket "what is BTC price" — that goes through Binance. The bot asks Polymarket only "what is the ask on this token" and "did my order fill."
+Binance supplies the signal inputs. Gamma supplies the official outcome for settlement.
 
 ## `PriceState` — the shared observation
 
@@ -95,7 +92,7 @@ One object, one writer (`PriceFeed._on_tick`), many readers. Fields:
 
 ## Window ↔ market mapping
 
-Polymarket's BTC 5-min market slug is `btc-updown-5m-{start_ts}` where `start_ts` is the Unix timestamp aligned to 5-minute boundaries (`n - (n % 300)`). The bot computes this locally and calls `https://gamma-api.polymarket.com/events?slug=<slug>` to resolve it to the `clobTokenIds[0]` (UP) and `clobTokenIds[1]` (DOWN). Order book is fetched per-token from `https://clob.polymarket.com/book?token_id=<id>`.
+Polymarket's BTC 5-min market slug is `btc-updown-5m-{start_ts}` where `start_ts` is the Unix timestamp aligned to 5-minute boundaries (`n - (n % 300)`). The bot computes this locally and calls `https://gamma-api.polymarket.com/events?slug=<slug>` to map `clobTokenIds` to Up and Down using the corresponding `outcomes` labels. Order book is fetched per-token from `https://clob.polymarket.com/book?token_id=<id>`.
 
 There's a fallback (`_fallback_recent_markets`) that lists crypto markets and greps for the timestamp — used when the slug endpoint 404s early in a window's lifetime.
 

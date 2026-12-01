@@ -11,7 +11,7 @@ All config lives in `.env` at the repo root. `config.py` loads it into a frozen 
 ### `TRADING_MODE`
 
 - Values: `paper` (default) | `live`
-- `live` requires `POLYMARKET_PRIVATE_KEY` and, if `POLYMARKET_SIGNATURE_TYPE != 0`, `POLYMARKET_FUNDER_ADDRESS`. Validated on startup — bot won't boot with missing creds in live mode.
+- `live` requires `LIVE_TRADING_ACK` at config validation. Executor startup remains disabled during recovery.
 
 ### `POLYMARKET_SIGNATURE_TYPE`
 

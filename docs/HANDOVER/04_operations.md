@@ -30,6 +30,8 @@ python bot.py 2>&1 | tee logs/paper_run_$(date +%Y%m%d_%H%M).log
 ### Logs
 
 - `logs/trades_YYYYMMDD.json` — resolved trades, one file per UTC day, appended atomically.
+- `logs/KILL` — create this file to block new entries.
+- `logs/risk_state.json` — balance, open positions, and daily risk state. Same-day halts survive restart. Deleting this file is a manual ledger reset and clears the saved positions and halt state.
 - `logs/daily_summary_YYYYMMDD.json` — rollup written on shutdown and on UTC-day rollover.
 - `logs/paper_run_YYYYMMDD_HHMM.log` — if you piped stdout yourself (nothing auto-writes these).
 - `logs/bt_trend_*.{json,log}` — backtest artifacts (see `backtester.py`).

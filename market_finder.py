@@ -32,6 +32,11 @@ class MarketWindow:
     down_best_bid: Optional[float] = None
     down_best_ask: Optional[float] = None
     question: Optional[str] = None
+    taker_fee_rate: float | None = None
+    tick_size: float = .01
+    min_shares: float = 5.0
+    book_requested_at: float = 0.0
+    book_observed_at: float = 0.0
 
 
 def get_current_window_start(now: float | None = None) -> int:
@@ -141,7 +146,7 @@ class MarketFinder:
         markets = events[0].get("markets") or []
         if not markets:
             return None
-        return markets[0]
+        return next((m for m in markets if m.get("slug") == slug), None)
 
     async def _fallback_recent_markets(self, start_ts: int) -> Optional[dict]:
         url = f"{CONFIG.gamma_api_url}/markets"
@@ -164,10 +169,10 @@ class MarketFinder:
             return None
 
         markets = payload if isinstance(payload, list) else payload.get("data", [])
-        needle = str(start_ts)
+        expected_slug = build_slug(start_ts)
         for m in markets:
             slug = (m.get("slug") or m.get("marketSlug") or "") or ""
-            if needle in slug and "btc-updown-5m" in slug:
+            if slug == expected_slug:
                 return m
         return None
 
@@ -176,9 +181,47 @@ class MarketFinder:
         mw.condition_id = m.get("conditionId") or m.get("condition_id")
         mw.question = m.get("question") or m.get("description")
         token_ids = _extract_token_ids(m.get("clobTokenIds") or m.get("clob_token_ids"))
-        if len(token_ids) >= 2:
-            mw.up_token_id = token_ids[0]
-            mw.down_token_id = token_ids[1]
+        labels = _extract_token_ids(m.get("outcomes"))
+        if len(token_ids) != 2 or len(set(token_ids)) != 2 or not all(token_ids):
+            return
+        if len(labels) != 2 or set(labels) != {"Up", "Down"}:
+            return
+        try:
+            tick = float(m.get("orderPriceMinTickSize", .01))
+            minimum = float(m.get("orderMinSize", 5.0))
+        except (TypeError, ValueError):
+            return
+        if not 0 < tick < .5 or not 0 < minimum < float("inf"):
+            return
+        mw.tick_size, mw.min_shares = tick, minimum
+        schedule = m.get("feeSchedule")
+        if isinstance(schedule, dict):
+            try:
+                rate = float(schedule["rate"])
+                if 0 <= rate < float("inf"):
+                    mw.taker_fee_rate = rate
+            except (KeyError, TypeError, ValueError):
+                pass
+        tokens = dict(zip(labels, token_ids))
+        mw.up_token_id, mw.down_token_id = tokens["Up"], tokens["Down"]
+
+    async def fetch_winner(self, start_ts: int) -> str | None:
+        market = await self._fetch_event_by_slug(build_slug(start_ts))
+        if market is None:
+            return None
+        labels = _extract_token_ids(market.get("outcomes"))
+        prices = _extract_token_ids(market.get("outcomePrices"))
+        if len(labels) != 2 or set(labels) != {"Up", "Down"}:
+            return None
+        if prices not in (["1", "0"], ["0", "1"]):
+            return None
+        return labels[prices.index("1")].upper()
+
+    # These runtime orders are maker-only. The taker fee is available for
+    # calculations using a market's Gamma feeSchedule rate.
+    @staticmethod
+    def taker_fee(shares: float, price: float, rate: float) -> float:
+        return shares * rate * price * (1 - price)
 
     # --- orderbook ---
 
@@ -209,16 +252,17 @@ class MarketFinder:
         if bids:
             try:
                 best_bid = max(float(b["price"]) for b in bids)
-            except (KeyError, ValueError):
+            except (KeyError, TypeError, ValueError):
                 pass
         if asks:
             try:
                 best_ask = min(float(a["price"]) for a in asks)
-            except (KeyError, ValueError):
+            except (KeyError, TypeError, ValueError):
                 pass
         return best_bid, best_ask
 
     async def refresh_prices(self, mw: MarketWindow) -> MarketWindow:
+        mw.book_requested_at = time.time()
         tasks = []
         if mw.up_token_id:
             tasks.append(self.fetch_orderbook(mw.up_token_id))
@@ -234,6 +278,9 @@ class MarketFinder:
             up_book if isinstance(up_book, dict) else None)
         mw.down_best_bid, mw.down_best_ask = self._best_bid_ask(
             down_book if isinstance(down_book, dict) else None)
+        mw.book_observed_at = (
+            time.time() if up_book is not None and down_book is not None else 0.0
+        )
         return mw
 
 
