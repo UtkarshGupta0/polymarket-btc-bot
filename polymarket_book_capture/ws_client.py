@@ -176,12 +176,23 @@ class BookWSClient:
                     else:
                         logger.info("ws connected (no assets yet): %s", self._url)
                     backoff = 1.0
-                    async for ev in self._stream(ws, registry, sub_queue):
-                        yield ev
+                    heartbeat = asyncio.create_task(self._heartbeat(ws))
+                    try:
+                        async for ev in self._stream(ws, registry, sub_queue):
+                            yield ev
+                    finally:
+                        heartbeat.cancel()
             except (ConnectionClosed, OSError, asyncio.TimeoutError) as e:
                 logger.warning("ws disconnected: %s; backoff=%.1fs", e, backoff)
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 30.0)
+
+    @staticmethod
+    async def _heartbeat(ws: Any, interval: float = 10.0) -> None:
+        """Market channel requires a text PING every 10 s (docs: server replies PONG)."""
+        while True:
+            await asyncio.sleep(interval)
+            await ws.send("PING")
 
     async def _stream(
         self,
@@ -198,6 +209,9 @@ class BookWSClient:
                 )
                 if recv_task in done:
                     raw = recv_task.result()
+                    if raw == "PONG":
+                        recv_task = asyncio.create_task(ws.recv())
+                        continue
                     if self._raw_dump_fh is not None:
                         self._raw_dump_fh.write(raw if isinstance(raw, str) else raw.decode("utf-8", "replace"))
                         self._raw_dump_fh.write("\n")
