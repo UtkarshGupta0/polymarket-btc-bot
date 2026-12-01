@@ -1,0 +1,6 @@
+- Repricing after any fill risks mixing execution prices in a single position. Refuse replacement after a fill, including fills discovered during cancellation.
+- A successful cancel can race with a partial fill. Wait for a terminal status and final matched size before refunding, and retain exposure while either remains uncertain.
+- A book fetch started before placement can return afterward. Require a fresh observation from a request started after placement, before the sweep cutoff.
+- Fifteen minutes is the fast polling horizon. Keep unresolved positions reserved and retry at a slower cadence afterward.
+- Persist the ledger and active orders together so restart cannot restore a debited balance while losing the corresponding position.
+- Live startup stays disabled even with acknowledgement during this recovery. Mock the SDK for verification. The public paper soak in the design is outside the deterministic acceptance run.
