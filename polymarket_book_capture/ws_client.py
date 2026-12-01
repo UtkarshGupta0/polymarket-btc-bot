@@ -64,16 +64,16 @@ def parse_book_frame(
         return None
     ts = ts_ms / 1000.0
 
-    def _levels(items) -> list[BookLevel]:
+    def _levels(items, *, reverse=False) -> list[BookLevel]:
         out: list[BookLevel] = []
-        for it in (items or [])[:n_levels]:
+        for it in items or []:
             try:
                 p = float(it.get("price"))
                 s = float(it.get("size"))
             except (TypeError, ValueError):
                 continue
             out.append(BookLevel(price=p, size=s))
-        return out
+        return sorted(out, key=lambda level: level.price, reverse=reverse)[:n_levels]
 
     return BookEvent(
         ts=ts,
@@ -81,7 +81,7 @@ def parse_book_frame(
         token_id=asset_id,
         side=side,
         btc_window_ts=market_info.btc_window_ts,
-        bids=_levels(frame.get("bids")),
+        bids=_levels(frame.get("bids"), reverse=True),
         asks=_levels(frame.get("asks")),
         n_levels=n_levels,
     )
