@@ -107,6 +107,9 @@ class PriceFeed:
                 break
             except Exception as e:
                 logger.warning(f"WS disconnected: {e}. Reconnect in 2s")
+            finally:
+                self.state.last_update = 0.0
+            if self._running:
                 await asyncio.sleep(2)
 
     async def _connect_and_stream(self) -> None:

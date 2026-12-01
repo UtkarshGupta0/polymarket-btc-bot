@@ -33,7 +33,7 @@ Polymarket lists binary 5-minute BTC markets that resolve UP or DOWN based on th
 1. **Signal.** `signal_engine.py` computes a 7-feature confidence score from the BTC price path in the current 5-minute window (window delta, microstructure momentum, optional 2-minute trend slope, etc.). Output is a `Signal(side, confidence, ev)` record.
 2. **Gate.** Before posting, a set of gates check that confidence is high enough, edge (`confidence − side_ask`) is positive, ask is in a sane range, and optional filters pass (blocked hours, minimum window delta).
 3. **Reprice loop.** If the gate passes, the bot enters a 5-second reprice loop: check the live ask, post `target = ask − 0.01` as a maker order, cancel and reprice if the ask drifts. Loop runs from T-45s to T-8s before window close.
-4. **Resolution.** At window close, Polymarket resolves the market. The bot records WIN / LOSS / UNFILLED / SKIPPED to `logs/trades_YYYYMMDD.json` and updates balance via `risk_manager.py`.
+4. **Resolution.** After close, the bot polls Gamma for the official Chainlink BTC/USD outcome. Unresolved positions keep their exposure. The bot logs settled wins and losses to `logs/trades_YYYYMMDD.json`.
 
 See `docs/HANDOVER/02_strategy.md` for the full strategy writeup.
 
@@ -131,22 +131,7 @@ Optional dashboard (displays live state at http://127.0.0.1:8787):
 
 ## Running (live mode)
 
-> **⚠️ Live mode places real orders with real money. Only enable after paper mode has been running stably for at least a week and you have read `docs/HANDOVER/07_going_live.md` end-to-end.**
-
-1. Fund a Polymarket-compatible wallet with USDC on Polygon.
-2. Get the wallet private key (never share it).
-3. Edit `.env`:
-   ```
-   TRADING_MODE=live
-   POLYMARKET_PRIVATE_KEY=0x<your 64-char key>
-   POLYMARKET_FUNDER_ADDRESS=0x<your funder address>
-   ```
-4. Run:
-   ```bash
-   python bot.py
-   ```
-
-The bot validates live-mode requirements on startup and refuses to start if the private key is missing. It prints a boot summary including wallet address and signature type — confirm these before letting it place orders.
+Live execution is disabled during runtime recovery. The runtime supports paper mode.
 
 ## Architecture
 
@@ -158,7 +143,7 @@ The bot validates live-mode requirements on startup and refuses to start if the 
 | `market_finder.py` | Polls Polymarket gamma API for current 5-min BTC market |
 | `signal_engine.py` | 7-feature confidence score + gate-vs-market checks |
 | `risk_manager.py` | Balance tracking, drawdown limits, sizing (flat then Kelly) |
-| `executor.py` | Paper executor + live CLOB client (lazy-imported) |
+| `executor.py` | Resting paper orders and a disabled live SDK adapter |
 | `trade_logger.py` | JSON-per-day trade records |
 | `telegram_alerts.py` | Optional push notifications |
 | `dashboard.py` | aiohttp web UI showing live state |
@@ -170,12 +155,12 @@ Full architecture notes: [`docs/HANDOVER/01_architecture.md`](docs/HANDOVER/01_a
 
 ## Features
 
-- **Maker-only orders** — posts at `ask − 0.01` to stay on the book; Polymarket charges no fees for maker fills
+- **Maker-only orders** — prices orders one market tick below the ask; Polymarket charges no fees for maker fills
 - **7-feature signal** — window delta, microstructure, 2-minute trend slope, and more
 - **Fractional Kelly sizing** — flat bets until 100 trades, then 0.25x Kelly thereafter
 - **Configurable gates** — `MIN_CONFIDENCE`, `MIN_EDGE`, `TRADING_HOURS_BLOCK`, `MIN_DELTA_PCT`
-- **Reprice loop** — re-posts every 5 seconds to stay at top of book
-- **Paper mode** — full simulation with realistic fill logic; safe default
+- **Reprice loop** — evaluates every 5 seconds and only replaces fully unfilled orders
+- **Paper mode** — fills a resting buy only when a fresh book shows an ask at least one market tick below its limit
 - **Backtester** — `python backtester.py` replays 30 days of Binance data
 - **Self-improver advisory** — `python self_improver.py` surfaces parameter suggestions from recent trade history
 - **Gate validator** — `python scripts/validate_gates.py` counterfactually applies configured gates to past paper trades

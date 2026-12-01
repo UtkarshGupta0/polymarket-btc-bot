@@ -1,13 +1,15 @@
 """Risk manager: fractional Kelly sizing + drawdown/streak gates."""
 from __future__ import annotations
 
+import json
 import logging
-import time
-from dataclasses import dataclass, field
+import math
+from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 from config import CONFIG
-from executor import MIN_SHARE_SIZE
+from executor import MIN_SHARE_SIZE, PaperExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,7 @@ class RiskState:
     daily_losses: int = 0
     consecutive_losses: int = 0
     max_drawdown_hit: bool = False
+    execution_failures: int = 0
     day_utc: str = ""  # YYYY-MM-DD
 
     # Session lifetime stats (not reset daily)
@@ -32,7 +35,14 @@ class RiskState:
 
 
 class RiskManager:
-    def __init__(self, starting_balance: float | None = None) -> None:
+    def __init__(self, starting_balance: float | None = None, *,
+                 executor: PaperExecutor | None = None,
+                 state_path: Path | None = None) -> None:
+        self.executor = executor
+        self._checkpoint_failed = False
+        self.state_path = state_path
+        if executor is not None and self.state_path is None:
+            self.state_path = Path(CONFIG.risk_state_path)
         bal = starting_balance if starting_balance is not None else CONFIG.starting_capital
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         self.state = RiskState(
@@ -41,6 +51,36 @@ class RiskManager:
             daily_start_balance=bal,
             day_utc=today,
         )
+
+        if self.state_path is not None and self.state_path.exists():
+            data = json.loads(self.state_path.read_text())
+            restored = RiskState(**data["risk"])
+            if self.executor is not None:
+                self.executor.restore(data.get("trades", []), data.get("traded_windows", []))
+            self.state = restored
+            self._maybe_reset_day()
+
+    def save(self) -> None:
+        if self.state_path is None:
+            return
+        data = {"risk": asdict(self.state)}
+        if self.executor is not None:
+            data.update(self.executor.checkpoint())
+        try:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = self.state_path.with_suffix(".tmp")
+            temporary.write_text(json.dumps(data))
+            temporary.replace(self.state_path)
+        except OSError:
+            self._checkpoint_failed = True
+            logger.exception("failed to save runtime risk state")
+        else:
+            self._checkpoint_failed = False
+
+    def record_execution_failure(self) -> None:
+        self._maybe_reset_day()
+        self.state.execution_failures += 1
+        self.save()
 
     # --- gating ---
 
@@ -61,14 +101,30 @@ class RiskManager:
             self.state.daily_losses = 0
             self.state.consecutive_losses = 0
             self.state.max_drawdown_hit = False
+            self.state.execution_failures = 0
 
-    def can_trade(self) -> tuple[bool, str]:
+    def can_trade(self, *, feed_age: float = 0, book_age: float = 0,
+                  new_exposure: float = 0) -> tuple[bool, str]:
         self._maybe_reset_day()
         s = self.state
+        if self._checkpoint_failed:
+            self.save()
+            if self._checkpoint_failed:
+                return False, "risk checkpoint unavailable"
+        if Path(CONFIG.kill_switch_path).exists():
+            return False, "kill switch present"
+        if not 0 <= feed_age <= 2 or not 0 <= book_age <= 3:
+            return False, "stale market data"
+        if s.execution_failures >= CONFIG.max_execution_failures:
+            return False, "consecutive execution failures"
+        exposure = sum(trade.reserved for trade in self.executor.open_trades()) if self.executor else 0
+        if exposure + new_exposure > CONFIG.max_open_exposure + 1e-9:
+            return False, "open exposure limit"
         if s.max_drawdown_hit:
             return False, "daily drawdown limit hit"
         if s.daily_pnl <= -CONFIG.max_daily_drawdown:
             s.max_drawdown_hit = True
+            self.save()
             return False, f"daily drawdown limit hit (${s.daily_pnl:+.2f})"
         if s.consecutive_losses >= CONFIG.max_consecutive_losses:
             return False, f"consecutive loss streak ({s.consecutive_losses})"
@@ -78,7 +134,8 @@ class RiskManager:
 
     # --- sizing ---
 
-    def calculate_position_size(self, confidence: float, entry_price: float) -> float:
+    def calculate_position_size(self, confidence: float, entry_price: float,
+                                min_shares: float = MIN_SHARE_SIZE) -> float:
         """Returns USDC size for the order. 0 if should skip.
 
         Quarter-Kelly from trade 1. Explicit skip when Kelly produces
@@ -107,12 +164,12 @@ class RiskManager:
         size = min(size, CONFIG.max_bet_size)
         size = round(size, 2)
 
-        effective_shares = round(size / entry_price, 2)
-        if effective_shares < MIN_SHARE_SIZE:
+        effective_shares = math.floor(size / entry_price * 100 + 1e-9) / 100
+        if effective_shares < min_shares:
             logger.debug(
                 "size too small: kelly=$%.2f produces %.2f shares "
                 "< MIN_SHARE_SIZE=%.0f at entry $%.2f (conf=%.2f)",
-                size, effective_shares, MIN_SHARE_SIZE, entry_price, confidence,
+                size, effective_shares, min_shares, entry_price, confidence,
             )
             return 0.0
 
@@ -125,6 +182,15 @@ class RiskManager:
         self.state.current_balance -= cost_usdc
         self.state.daily_trades += 1
         self.state.total_trades += 1
+        self.state.execution_failures = 0
+        self.save()
+
+    def refund(self, amount: float, *, unfilled: bool) -> None:
+        self.state.current_balance += amount
+        if unfilled:
+            self.state.daily_trades = max(0, self.state.daily_trades - 1)
+            self.state.total_trades = max(0, self.state.total_trades - 1)
+        self.save()
 
     def on_trade_resolved(
         self, won: bool, payout_usdc: float, pnl: float, skipped: bool = False
@@ -136,6 +202,7 @@ class RiskManager:
             # Unfilled live order — refund only, do not count as W or L
             self.state.daily_trades = max(0, self.state.daily_trades - 1)
             self.state.total_trades = max(0, self.state.total_trades - 1)
+            self.save()
             return
         if won:
             self.state.daily_wins += 1
@@ -147,6 +214,7 @@ class RiskManager:
             self.state.consecutive_losses += 1
         if self.state.daily_pnl <= -CONFIG.max_daily_drawdown:
             self.state.max_drawdown_hit = True
+        self.save()
 
     def summary(self) -> str:
         s = self.state
