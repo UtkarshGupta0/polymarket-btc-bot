@@ -258,6 +258,8 @@ class Bot:
                 if (market.start_ts == window_start and market.up_token_id and market.down_token_id
                         and self.last_window_ts == window_start and time.time() < deadline):
                     self.current_window = market
+                    logger.info("market ready %s tick=%s min_shares=%s", window_start,
+                                market.tick_size, market.min_shares)
                     return
             except Exception as error:
                 logger.warning("market discovery %s: %s", window_start, error)
@@ -333,7 +335,8 @@ class Bot:
         signal = compute_signal(self.price_feed.state, window_end)
         if signal is None:
             return
-        if now - self._last_signal_log >= 5:
+        log_now = now - self._last_signal_log >= 5
+        if log_now:
             self._last_signal_log = now
             logger.info("signal | %s", signal.rationale)
 
@@ -343,6 +346,10 @@ class Bot:
         active = self.executor.pending_trade(window_start)
         edge = gate_vs_market(signal, ask_up=ask_up, ask_down=ask_down)
         if not edge or (active and active.direction != signal.direction):
+            if not edge and log_now:
+                side_ask = ask_up if signal.direction == "UP" else ask_down
+                logger.info("gate blocked: %s conf=%.2f ask=%.2f", signal.direction,
+                            signal.confidence, side_ask)
             if active is not None:
                 await self._cancel_working(active)
             return
