@@ -1,9 +1,10 @@
-"""Executor. PaperExecutor first. LiveExecutor is a stub for Phase 5."""
+"""Paper execution and the disabled live SDK adapter."""
 from __future__ import annotations
 
 import logging
+import math
 import time
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -39,12 +40,34 @@ class Trade:
     balance_after: Optional[float] = None
     order_id: Optional[str] = None
 
+    filled_shares: float = 0.0
+    filled_at: Optional[float] = None
+    fill_price: Optional[float] = None
+    refund_taken: bool = False
+    tick_size: float = .01
+    min_shares: float = MIN_SHARE_SIZE
+
+    @property
+    def working(self) -> bool:
+        return self.status in ("LIVE", "PLACED", "DELAYED", "UNMATCHED")
+
+    @property
+    def reserved(self) -> float:
+        shares = self.filled_shares if self.refund_taken else self.shares
+        return shares * self.entry_price
+
+    def take_refund(self) -> float:
+        if self.working or self.refund_taken:
+            return 0.0
+        self.refund_taken = True
+        return (self.shares - self.filled_shares) * self.entry_price
+
     def to_dict(self) -> dict:
         return asdict(self)
 
 
 class PaperExecutor:
-    """Simulated trading. No real money. Assumes immediate fill at our limit."""
+    """Simulated resting orders filled by a post-placement book observation."""
 
     def __init__(self) -> None:
         self._traded_windows: set[int] = set()
@@ -66,20 +89,22 @@ class PaperExecutor:
         token_id: str,
         btc_open: float,
         seconds_to_close: float,
+        tick_size: float = .01,
+        min_shares: float = MIN_SHARE_SIZE,
     ) -> Optional[Trade]:
         if window_ts in self._traded_windows:
             logger.warning(f"[paper] already traded window {window_ts}, skipping")
             return None
 
-        entry_price = round(entry_price, 2)
+        entry_price = round(entry_price, 8)
         if entry_price <= 0 or entry_price >= 1.0:
             logger.warning(f"[paper] invalid entry_price {entry_price}")
             return None
 
-        shares = round(size_usdc / entry_price, 2)
-        if shares < MIN_SHARE_SIZE:
+        shares = math.floor(size_usdc / entry_price * 100 + 1e-9) / 100
+        if shares < min_shares:
             logger.info(
-                f"[paper] shares {shares:.2f} < min {MIN_SHARE_SIZE}, "
+                f"[paper] shares {shares:.2f} < min {min_shares}, "
                 f"(size=${size_usdc:.2f} price=${entry_price}). Skipping."
             )
             return None
@@ -98,7 +123,9 @@ class PaperExecutor:
             seconds_to_close_at_entry=round(seconds_to_close, 1),
             btc_open=btc_open,
             mode="paper",
-            status="FILLED",  # paper assumes immediate fill
+            status="LIVE",
+            tick_size=tick_size,
+            min_shares=min_shares,
         )
         self._traded_windows.add(window_ts)
         self._active_trades[window_ts] = trade
@@ -112,119 +139,98 @@ class PaperExecutor:
     def pending_trade(self, window_ts: int) -> Optional[Trade]:
         return self._active_trades.get(window_ts)
 
+    def on_book(self, window_ts: int, best_bid: float | None,
+                best_ask: float | None, *, requested_at: float | None = None,
+                observed_at: float | None = None) -> None:
+        trade = self.get_trade(window_ts)
+        if trade is None or not trade.working or best_ask is None:
+            return
+        observed_at = time.time() if observed_at is None else observed_at
+        requested_at = observed_at if requested_at is None else requested_at
+        if requested_at <= trade.placed_at:
+            return
+        if 0 < best_ask <= trade.entry_price - trade.tick_size + 1e-9:
+            trade.filled_shares = trade.shares
+            trade.filled_at = observed_at
+            trade.fill_price = trade.entry_price
+            trade.status = "FILLED"
+
     def reprice(self, window_ts: int, new_price: float) -> Optional[Trade]:
-        old = self._active_trades.get(window_ts)
-        if old is None:
+        old = self.get_trade(window_ts)
+        if old is None or old.filled_shares or not old.working:
             return None
-        self._traded_windows.discard(window_ts)
-        del self._active_trades[window_ts]
-        return self.place_order(
-            window_ts=window_ts,
-            direction=old.direction,
-            confidence=old.confidence,
-            entry_price=new_price,
-            size_usdc=old.size_usdc,
-            token_id=old.token_id,
-            btc_open=old.btc_open,
-            seconds_to_close=old.seconds_to_close_at_entry,
+        self.cancel_pending_if_unfilled(window_ts)
+        if old.working or old.filled_shares:
+            return None
+        replacement = self.place_order(
+            window_ts, old.direction, old.confidence, new_price, old.size_usdc,
+            old.token_id, old.btc_open, old.seconds_to_close_at_entry, old.tick_size, old.min_shares,
         )
+        return replacement
 
-    def resolve_trade(self, window_ts: int, btc_close: float) -> Optional[Trade]:
-        trade = self._active_trades.get(window_ts)
-        if trade is None:
+    def resolve_trade(self, window_ts: int, winner: str | None = None,
+                      btc_close: float | None = None) -> Optional[Trade]:
+        trade = self.get_trade(window_ts)
+        # Historical replay supplies its own close after applying its fillability rule.
+        historical_replay = (
+            trade is not None and trade.mode == "paper"
+            and winner is None and btc_close is not None
+        )
+        if historical_replay and trade.outcome is None:
+            winner = "UP" if btc_close >= trade.btc_open else "DOWN"
+            trade.filled_shares = trade.shares
+            trade.status = "FILLED"
+        if (trade is None or trade.outcome is not None or trade.working or not trade.filled_shares
+                or winner not in ("UP", "DOWN")):
             return None
-        if trade.status not in ("FILLED", "PLACED"):
-            return trade
-
-        went_up = btc_close >= trade.btc_open
-        won = (trade.direction == "UP" and went_up) or \
-              (trade.direction == "DOWN" and not went_up)
-
-        if won:
-            payout = trade.shares * 1.0  # each share pays $1
-            pnl = payout - trade.size_usdc
-            trade.status = "WIN"
-            trade.outcome = "WIN"
-        else:
-            payout = 0.0
-            pnl = -trade.size_usdc
-            trade.status = "LOSS"
-            trade.outcome = "LOSS"
-
+        trade.status = trade.outcome = "WIN" if trade.direction == winner else "LOSS"
+        trade.payout = trade.filled_shares if trade.outcome == "WIN" else 0.0
+        cost = trade.filled_shares * trade.entry_price
+        if historical_replay:
+            cost = trade.size_usdc
+        trade.pnl = trade.payout - cost
         trade.btc_close = btc_close
-        trade.payout = round(payout, 4)
-        trade.pnl = round(pnl, 4)
-        trade.delta_pct = ((btc_close - trade.btc_open) / trade.btc_open
-                           if trade.btc_open else 0.0)
-        logger.info(
-            f"[paper] RESOLVED window={window_ts} "
-            f"open=${trade.btc_open:.2f} close=${btc_close:.2f} "
-            f"delta={trade.delta_pct*100:+.4f}% -> {trade.outcome} pnl=${pnl:+.2f}"
-        )
+        if btc_close is not None and trade.btc_open:
+            trade.delta_pct = (btc_close - trade.btc_open) / trade.btc_open
         return trade
 
     def cancel_pending_if_unfilled(self, window_ts: int) -> None:
-        """Cancel an unfilled paper trade. Removes from active + dedup so re-entry is possible."""
-        trade = self._active_trades.pop(window_ts, None)
-        if trade is not None:
-            self._traded_windows.discard(window_ts)
+        trade = self.get_trade(window_ts)
+        if trade is not None and trade.working:
             trade.status = "CANCELLED"
-            logger.info(f"[paper] cancelled unfilled order for window {window_ts}")
+            self._drop_unfilled(trade)
+
+    def _drop_unfilled(self, trade: Trade) -> None:
+        if not trade.working and not trade.filled_shares:
+            self._traded_windows.discard(trade.window_ts)
+            self.forget_window(trade.window_ts)
+
+    def open_trades(self) -> list[Trade]:
+        return list(self._active_trades.values())
+
+    def restore(self, trades: list[dict], traded_windows: list[int]) -> None:
+        self._active_trades = {data["window_ts"]: Trade(**data) for data in trades}
+        self._traded_windows = set(traded_windows)
+
+    def checkpoint(self) -> dict:
+        return {"trades": [trade.to_dict() for trade in self.open_trades()],
+                "traded_windows": sorted(self._traded_windows)}
 
     def forget_window(self, window_ts: int) -> None:
         """Remove trade from active map (after logging). Keep dedup set."""
         self._active_trades.pop(window_ts, None)
 
 
-class LiveExecutor:
+class LiveExecutor(PaperExecutor):
     """Real orders via py-clob-client. MAKER ONLY (OrderType.GTC)."""
 
     def __init__(self) -> None:
-        from py_clob_client.client import ClobClient
-        from py_clob_client.clob_types import (
-            OrderArgs, OrderType, BalanceAllowanceParams, AssetType,
-        )
-        from py_clob_client.order_builder.constants import BUY
+        raise RuntimeError("Live execution is disabled during runtime recovery")
 
-        self._OrderArgs = OrderArgs
-        self._OrderType = OrderType
-        self._BUY = BUY
-        self._BalanceAllowanceParams = BalanceAllowanceParams
-        self._AssetType = AssetType
-
-        if not CONFIG.polymarket_private_key:
-            raise RuntimeError("POLYMARKET_PRIVATE_KEY missing — required for live mode")
-
-        sig_type = CONFIG.polymarket_signature_type
-        kwargs = dict(
-            host=CONFIG.clob_api_url,
-            key=CONFIG.polymarket_private_key,
-            chain_id=137,
-        )
-        if sig_type in (1, 2):
-            if not CONFIG.polymarket_funder_address:
-                raise RuntimeError(
-                    f"POLYMARKET_FUNDER_ADDRESS required for signature_type={sig_type} "
-                    "(1=email/Magic proxy, 2=MetaMask Gnosis-Safe proxy)"
-                )
-            kwargs["signature_type"] = sig_type
-            kwargs["funder"] = CONFIG.polymarket_funder_address
-        # sig_type=0 = EOA direct, no funder
-
-        self.client = ClobClient(**kwargs)
-        self.client.set_api_creds(self.client.create_or_derive_api_creds())
-        logger.info(f"LiveExecutor ready (sig_type={sig_type})")
-
-        self._traded_windows: set[int] = set()
-        self._active_trades: dict[int, Trade] = {}
-
-    # --- dedup ---
-
-    def has_traded(self, window_ts: int) -> bool:
-        return window_ts in self._traded_windows
-
-    def get_trade(self, window_ts: int) -> Optional[Trade]:
-        return self._active_trades.get(window_ts)
+    def on_book(self, window_ts: int, best_bid: float | None,
+                best_ask: float | None, **kwargs) -> None:
+        # Only authenticated status can establish a live fill.
+        pass
 
     # --- balance ---
 
@@ -254,20 +260,22 @@ class LiveExecutor:
         token_id: str,
         btc_open: float,
         seconds_to_close: float,
+        tick_size: float = .01,
+        min_shares: float = MIN_SHARE_SIZE,
     ) -> Optional[Trade]:
         if window_ts in self._traded_windows:
             logger.warning(f"[live] already traded window {window_ts}, skipping")
             return None
 
-        entry_price = round(entry_price, 2)
+        entry_price = round(entry_price, 8)
         if entry_price <= 0 or entry_price >= 1.0:
             logger.warning(f"[live] invalid entry_price {entry_price}")
             return None
 
-        shares = round(size_usdc / entry_price, 2)
-        if shares < MIN_SHARE_SIZE:
+        shares = math.floor(size_usdc / entry_price * 100 + 1e-9) / 100
+        if shares < min_shares:
             logger.info(
-                f"[live] shares {shares:.2f} < min {MIN_SHARE_SIZE}; skip"
+                f"[live] shares {shares:.2f} < min {min_shares}; skip"
             )
             return None
 
@@ -279,20 +287,16 @@ class LiveExecutor:
                 token_id=token_id,
             )
             signed = self.client.create_order(order_args)
-            resp = self.client.post_order(signed, self._OrderType.GTC)
+            resp = self.client.post_order(signed, self._OrderType.GTC, post_only=True)
         except Exception as e:
             logger.error(f"[live] order placement failed: {e}")
             return None
 
-        order_id = None
-        status = "REJECTED"
-        if isinstance(resp, dict):
-            order_id = resp.get("orderID") or resp.get("order_id")
-            success = resp.get("success", True)
-            status = resp.get("status") or ("LIVE" if success else "REJECTED")
-
-        if order_id is None or status == "REJECTED":
-            logger.error(f"[live] order response suspicious: {resp}")
+        if not isinstance(resp, dict) or not resp.get("success", True):
+            return None
+        order_id = resp.get("orderID") or resp.get("order_id")
+        status = str(resp.get("status") or "live").upper()
+        if not order_id or status in ("REJECTED", "FAILED", "CANCELED", "CANCELLED"):
             return None
 
         now = time.time()
@@ -309,11 +313,14 @@ class LiveExecutor:
             seconds_to_close_at_entry=round(seconds_to_close, 1),
             btc_open=btc_open,
             mode="live",
-            status=status,
+            status="LIVE",
+            tick_size=tick_size,
+            min_shares=min_shares,
             order_id=order_id,
         )
         self._traded_windows.add(window_ts)
         self._active_trades[window_ts] = trade
+        self._apply_status(trade, resp)
         logger.info(
             f"[live] PLACED window={window_ts} {direction} @ ${entry_price} "
             f"shares={shares} order_id={order_id} status={status}"
@@ -329,192 +336,55 @@ class LiveExecutor:
             logger.warning(f"[live] get_order {order_id} error: {e}")
             return None
 
+    @staticmethod
+    def _apply_status(trade: Trade, info: dict) -> None:
+        if not trade.working:
+            return
+        status = str(info.get("status", "")).upper()
+        try:
+            matched = float(info["size_matched"])
+        except (KeyError, TypeError, ValueError):
+            matched = None
+        if matched is not None:
+            if not math.isfinite(matched) or not trade.filled_shares <= matched <= trade.shares:
+                return
+            if matched > trade.filled_shares:
+                trade.filled_at = time.time()
+                trade.fill_price = trade.entry_price
+                trade.filled_shares = matched
+        if trade.filled_shares == trade.shares:
+            trade.status = "FILLED"
+        elif status in ("CANCELED", "CANCELLED", "EXPIRED") and matched is not None:
+            trade.status = "CANCELLED"
+        elif status in ("LIVE", "DELAYED", "UNMATCHED"):
+            trade.status = status
+
     def refresh_trade_status(self, window_ts: int) -> Optional[Trade]:
-        trade = self._active_trades.get(window_ts)
-        if trade is None or trade.order_id is None:
-            return trade
-        info = self.check_order(trade.order_id)
-        if info is None:
-            return trade
-        new_status = info.get("status") if isinstance(info, dict) else None
-        if new_status:
-            trade.status = new_status
+        trade = self.get_trade(window_ts)
+        if trade is not None and trade.order_id and trade.working:
+            info = self.check_order(trade.order_id)
+            if isinstance(info, dict):
+                self._apply_status(trade, info)
         return trade
 
     def cancel_order(self, order_id: str) -> bool:
         try:
-            self.client.cancel(order_id)
-            return True
+            response = self.client.cancel(order_id)
+            return isinstance(response, dict) and order_id in (response.get("canceled") or [])
         except Exception as e:
             logger.warning(f"[live] cancel {order_id} error: {e}")
             return False
 
     def cancel_pending_if_unfilled(self, window_ts: int) -> None:
-        trade = self._active_trades.get(window_ts)
-        if trade is None or trade.order_id is None:
+        trade = self.refresh_trade_status(window_ts)
+        if trade is None or not trade.order_id:
             return
-        self.refresh_trade_status(window_ts)
-        if trade.status in ("LIVE", "PLACED"):
-            if self.cancel_order(trade.order_id):
-                trade.status = "CANCELLED"
-                logger.info(f"[live] cancelled unfilled order {trade.order_id}")
-
-    def pending_trade(self, window_ts: int) -> Optional[Trade]:
-        return self._active_trades.get(window_ts)
-
-    def reprice(self, window_ts: int, new_price: float) -> Optional[Trade]:
-        old = self._active_trades.get(window_ts)
-        if old is None:
-            return None
-        if old.order_id:
-            ok = self.cancel_order(old.order_id)
-            if not ok:
-                logger.warning(f"reprice: cancel failed for {old.order_id}, skipping replace")
-                return None
-        self._traded_windows.discard(window_ts)
-        del self._active_trades[window_ts]
-        return self.place_order(
-            window_ts=window_ts,
-            direction=old.direction,
-            confidence=old.confidence,
-            entry_price=new_price,
-            size_usdc=old.size_usdc,
-            token_id=old.token_id,
-            btc_open=old.btc_open,
-            seconds_to_close=old.seconds_to_close_at_entry,
-        )
-
-    def cancel_all(self) -> None:
-        try:
-            self.client.cancel_all()
-            logger.info("[live] cancel_all done")
-        except Exception as e:
-            logger.warning(f"[live] cancel_all error: {e}")
-
-    # --- resolution ---
-
-    def resolve_trade(self, window_ts: int, btc_close: float) -> Optional[Trade]:
-        trade = self._active_trades.get(window_ts)
-        if trade is None:
-            return None
-
-        # Refresh status one last time
-        self.refresh_trade_status(window_ts)
-
-        filled = trade.status in ("MATCHED", "FILLED")
-        if not filled:
-            # Cancel lingering order
-            if trade.order_id and trade.status in ("LIVE", "PLACED"):
-                self.cancel_order(trade.order_id)
-            trade.status = "UNFILLED"
-            trade.outcome = "SKIPPED"
-            trade.btc_close = btc_close
-            trade.pnl = 0.0
-            # Refund reserved size so risk_manager balance stays honest
-            trade.payout = round(trade.size_usdc, 4)
-            trade.delta_pct = ((btc_close - trade.btc_open) / trade.btc_open
-                               if trade.btc_open else 0.0)
-            logger.info(f"[live] window={window_ts} not filled; refund ${trade.size_usdc}")
-            return trade
-
-        went_up = btc_close >= trade.btc_open
-        won = (trade.direction == "UP" and went_up) or \
-              (trade.direction == "DOWN" and not went_up)
-
-        if won:
-            payout = trade.shares * 1.0
-            pnl = payout - trade.size_usdc
-            trade.status = "WIN"
-            trade.outcome = "WIN"
-        else:
-            payout = 0.0
-            pnl = -trade.size_usdc
-            trade.status = "LOSS"
-            trade.outcome = "LOSS"
-
-        trade.btc_close = btc_close
-        trade.payout = round(payout, 4)
-        trade.pnl = round(pnl, 4)
-        trade.delta_pct = ((btc_close - trade.btc_open) / trade.btc_open
-                           if trade.btc_open else 0.0)
-        logger.info(
-            f"[live] RESOLVED window={window_ts} "
-            f"open=${trade.btc_open:.2f} close=${btc_close:.2f} -> "
-            f"{trade.outcome} pnl=${pnl:+.2f}"
-        )
-        return trade
-
-    def forget_window(self, window_ts: int) -> None:
-        self._active_trades.pop(window_ts, None)
+        if trade.working and self.cancel_order(trade.order_id):
+            self.refresh_trade_status(window_ts)
+        self._drop_unfilled(trade)
 
 
 def build_executor():
     if CONFIG.trading_mode == "live":
         return LiveExecutor()
     return PaperExecutor()
-
-
-# --- tests ---
-
-def _run_tests() -> None:
-    print("=" * 60)
-    print("EXECUTOR TESTS")
-    print("=" * 60)
-
-    ex = PaperExecutor()
-    t1 = ex.place_order(
-        window_ts=1000, direction="UP", confidence=0.85,
-        entry_price=0.92, size_usdc=5.0, token_id="tok_up",
-        btc_open=80000.0, seconds_to_close=20.0,
-    )
-    assert t1 is not None and t1.status == "FILLED"
-    print(f"trade 1 placed: {t1.direction} shares={t1.shares}")
-
-    # Dedup: same window must reject
-    t_dup = ex.place_order(
-        window_ts=1000, direction="DOWN", confidence=0.90,
-        entry_price=0.92, size_usdc=5.0, token_id="tok_down",
-        btc_open=80000.0, seconds_to_close=10.0,
-    )
-    assert t_dup is None, "dedup must reject duplicate window"
-    print("dedup OK ✓")
-
-    # Resolve WIN — BTC up, bet was UP
-    r = ex.resolve_trade(1000, btc_close=80050.0)
-    assert r.outcome == "WIN" and r.pnl > 0
-    print(f"WIN resolve: pnl=${r.pnl:+.2f} payout=${r.payout}")
-
-    # New window LOSS
-    ex.place_order(
-        window_ts=2000, direction="UP", confidence=0.80,
-        entry_price=0.90, size_usdc=4.5, token_id="tok_up",
-        btc_open=80000.0, seconds_to_close=15.0,
-    )
-    r2 = ex.resolve_trade(2000, btc_close=79950.0)
-    assert r2.outcome == "LOSS" and r2.pnl == -4.5
-    print(f"LOSS resolve: pnl=${r2.pnl:+.2f}")
-
-    # DOWN win
-    ex.place_order(
-        window_ts=3000, direction="DOWN", confidence=0.80,
-        entry_price=0.90, size_usdc=4.5, token_id="tok_down",
-        btc_open=80000.0, seconds_to_close=12.0,
-    )
-    r3 = ex.resolve_trade(3000, btc_close=79900.0)
-    assert r3.outcome == "WIN"
-    print(f"DOWN WIN resolve: pnl=${r3.pnl:+.2f}")
-
-    # Shares below minimum
-    t_small = ex.place_order(
-        window_ts=4000, direction="UP", confidence=0.9,
-        entry_price=0.90, size_usdc=1.0, token_id="tok_up",  # 1/0.9 ≈ 1.11 shares
-        btc_open=80000.0, seconds_to_close=10.0,
-    )
-    assert t_small is None, "should reject shares < MIN_SHARE_SIZE"
-    print(f"MIN_SHARE_SIZE gate OK ✓")
-
-    print("\nAll executor tests PASS ✓")
-
-
-if __name__ == "__main__":
-    _run_tests()

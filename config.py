@@ -94,6 +94,12 @@ class Config:
     gamma_api_url: str
     clob_api_url: str
 
+    live_trading_ack: str = ""
+    kill_switch_path: str = "logs/KILL"
+    risk_state_path: str = "logs/risk_state.json"
+    max_execution_failures: int = 3
+    max_open_exposure: float = 5.0
+
     def validate(self) -> None:
         assert self.trading_mode in ("paper", "live"), \
             f"TRADING_MODE must be 'paper' or 'live', got {self.trading_mode!r}"
@@ -119,7 +125,11 @@ class Config:
             f"MIN_EDGE_UP/DOWN must be 0..0.5"
         assert 0.0 < self.contrarian_ask_threshold < 1.0, \
             f"CONTRARIAN_ASK_THRESHOLD must be in (0, 1), got {self.contrarian_ask_threshold}"
+        if self.max_execution_failures <= 0 or self.max_open_exposure <= 0:
+            raise ValueError("Execution failure and exposure limits must be positive")
         if self.trading_mode == "live":
+            if self.live_trading_ack != "I_ACCEPT_REAL_MONEY_RISK":
+                raise ValueError("LIVE_TRADING_ACK is required for live mode")
             assert self.polymarket_private_key, \
                 "POLYMARKET_PRIVATE_KEY required for live mode"
             assert self.polymarket_funder_address, \
@@ -149,6 +159,11 @@ class Config:
 
 def load_config() -> Config:
     cfg = Config(
+        live_trading_ack=_get_str("LIVE_TRADING_ACK"),
+        kill_switch_path=_get_str("KILL_SWITCH_PATH", "logs/KILL"),
+        risk_state_path=_get_str("RISK_STATE_PATH", "logs/risk_state.json"),
+        max_execution_failures=_get_int("MAX_EXECUTION_FAILURES", 3),
+        max_open_exposure=_get_float("MAX_OPEN_EXPOSURE", 5.0),
         trading_mode=_get_str("TRADING_MODE", "paper").lower(),
         polymarket_private_key=_get_str("POLYMARKET_PRIVATE_KEY"),
         polymarket_funder_address=_get_str("POLYMARKET_FUNDER_ADDRESS"),
