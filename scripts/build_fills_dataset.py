@@ -76,9 +76,12 @@ def parse_market(m: dict) -> dict | None:
     }
 
 
-def fetch_fills(sess, cid: str, token_up: str, t0: int, max_pages: int = 60) -> list:
-    """Fills in [t0, t0+WINDOW) as [ts, 'UP'|'DOWN', side, price, size]."""
-    out, cursor = [], None
+def fetch_fills(sess, cid: str, token_up: str, token_down: str, t0: int,
+                max_pages: int = 60) -> tuple[list, bool]:
+    """Fills in [t0, t0+WINDOW) as [ts, 'UP'|'DOWN', side, price, size] and a completeness
+    flag. Pages arrive newest-first; complete = we paged past t0 or the API ran out."""
+    out, cursor, complete = [], None, False
+    sides = {token_up: "UP", token_down: "DOWN"}
     for _ in range(max_pages):
         params = {"conditionId": cid, "limit": 500}
         if cursor:
@@ -87,16 +90,20 @@ def fetch_fills(sess, cid: str, token_up: str, t0: int, max_pages: int = 60) -> 
         rows = j.get("data") or []
         for r in rows:
             ts = int(r["timestamp"])
+            side = sides.get(r["token_id"])
+            if side is None or r["side"] not in ("BUY", "SELL"):
+                raise ValueError(f"unexpected token/side in {cid}: {r['token_id']} {r['side']}")
             if t0 <= ts < t0 + WINDOW:
-                out.append([ts, "UP" if r["token_id"] == token_up else "DOWN",
-                            r["side"], float(r["price"]), float(r["size"])])
+                out.append([ts, side, r["side"], float(r["price"]), float(r["size"])])
         pag = j.get("pagination") or {}
-        # newest-first: stop once we've paged past the window start
-        if not pag.get("has_more") or not rows or int(rows[-1]["timestamp"]) < t0:
+        if not rows or not pag.get("has_more") or int(rows[-1]["timestamp"]) < t0:
+            complete = True
             break
         cursor = pag.get("next_cursor")
+        if not cursor:
+            break  # has_more without a cursor: cannot finish -> incomplete
     out.sort(key=lambda x: x[0])
-    return out
+    return out, complete
 
 
 def fetch_binance_1s(sess, t0: int) -> dict:
@@ -149,8 +156,9 @@ def main() -> int:
                 if mk is None:
                     n_skip += 1
                     continue
-                rec = {"window_ts": t0, **mk,
-                       "fills": fetch_fills(sess, mk["condition_id"], mk["token_up"], t0),
+                fills, complete = fetch_fills(sess, mk["condition_id"], mk["token_up"],
+                                              mk["token_down"], t0)
+                rec = {"window_ts": t0, **mk, "fills": fills, "incomplete": not complete,
                        "binance": fetch_binance_1s(sess, t0)}
             except Exception as e:  # a missing window is logged and skipped, never fabricated
                 logger.warning("window %d failed: %s", t0, e)

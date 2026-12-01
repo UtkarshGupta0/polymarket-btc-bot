@@ -59,3 +59,14 @@ Acceptance: regression tests for each of C1–C8 scenarios (sweep with filled po
 **Metrics:** n, mean net payoff per share and per $ risked with window-bootstrap 95 % CI, win rate, profit factor, max drawdown on a 5-share-per-trade equity curve, fill rate, monthly consistency.
 **Edge criterion:** "edge demonstrated" only if, on Holdout, mean net payoff per trade > 0 with bootstrap 95 % CI lower bound > 0, n ≥ 150, and the same sign on Dev and Validation. Otherwise report "no edge demonstrated". No re-tuning after viewing Holdout.
 **Known limitations:** prints show that liquidity existed, not that *we* would have obtained it ahead of faster participants (taker model is an upper bound); maker model assumes front-of-queue; Binance ≠ Chainlink introduces basis noise into S2 that the live bot also faces.
+
+## 5. Protocol amendment (2026-12-02, after Codex review; before any validation or holdout data was evaluated)
+
+Only ~115 dev windows had been run (pipeline smoke). Changes, each closing an optimistic bias or an ambiguity:
+- **Taker:** the *first* taker-BUY print of the side in [t+1, t+3] is the execution price, and it must show ≥ 5 shares; no fill otherwise. (Before: the first print ≤ the quote, which let a cheaper later print be chosen.)
+- **Maker:** a same-token taker SELL ≤ limit with ≥ 5 shares, strictly after placement and strictly before T−3 s. Complement-mint matching (taker BUY of the other side ≥ 1 − limit) is reported only as a labelled variant.
+- **Staging:** `--stage dev` freezes θ (best dev mean payoff for S2-taker with n ≥ 50) into `logs/edge_frozen.json` and refuses to overwrite; `--stage val` uses only the frozen θ; `--stage holdout` runs once and applies the §4 decision rule in code, separately to S2-taker, S1-taker and S1-maker.
+- **S1 clarification:** S1 is the existing bot as configured by the operator (MIN_CONFIDENCE 0.55, MIN_EDGE 0.03, ask band [0.15, 0.92], 5 s cadence). This is deliberate: it is the strategy under test.
+- **B1:** with both quotes, the favourite is the higher quote; with one, the implied price decides; no trade if the favourite has no ask.
+- **Data hygiene:** same-second fills are restored to arrival order; windows flagged `incomplete` are dropped and counted; added return-on-risk CI and monthly breakdown.
+- **Observed:** 19 windows on 2026-09-01/02 have no in-window fills (markets effectively inactive); they yield no quotes and therefore no trades.
