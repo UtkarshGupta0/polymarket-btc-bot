@@ -1,0 +1,787 @@
+{
+ "stage": "dev",
+ "n_windows": 2112,
+ "dropped": {
+  "incomplete": 0
+ },
+ "binance_vs_official_agreement": 0.8665,
+ "results": {
+  "S0_market_calibration": {
+   "tau_8_45": {
+    "0.0-0.1": [
+     22402,
+     -0.0043
+    ],
+    "0.1-0.2": [
+     9185,
+     0.0049
+    ],
+    "0.2-0.3": [
+     8082,
+     -0.0264
+    ],
+    "0.3-0.4": [
+     6435,
+     -0.0175
+    ],
+    "0.4-0.5": [
+     7315,
+     -0.0041
+    ],
+    "0.5-0.6": [
+     8236,
+     -0.0161
+    ],
+    "0.6-0.7": [
+     10807,
+     -0.0043
+    ],
+    "0.7-0.8": [
+     15350,
+     0.0087
+    ],
+    "0.8-0.9": [
+     24187,
+     -0.0031
+    ],
+    "0.9-1.0": [
+     85023,
+     -0.0011
+    ]
+   },
+   "tau_46_299": {
+    "0.0-0.1": [
+     83860,
+     0.0072
+    ],
+    "0.1-0.2": [
+     132503,
+     -0.0083
+    ],
+    "0.2-0.3": [
+     195127,
+     -0.0111
+    ],
+    "0.3-0.4": [
+     223500,
+     -0.0096
+    ],
+    "0.4-0.5": [
+     269565,
+     -0.0073
+    ],
+    "0.5-0.6": [
+     321954,
+     0.0
+    ],
+    "0.6-0.7": [
+     307412,
+     0.0104
+    ],
+    "0.7-0.8": [
+     267277,
+     0.0105
+    ],
+    "0.8-0.9": [
+     270283,
+     0.0101
+    ],
+    "0.9-1.0": [
+     386863,
+     -0.0032
+    ]
+   }
+  },
+  "B1_favourite_tau30": {
+   "n": 374,
+   "attempts": 1306,
+   "fill_rate": 0.286,
+   "win_rate": 0.89,
+   "mean_payoff_per_share": -0.0149,
+   "ci95": [
+    -0.0441,
+    0.0117
+   ],
+   "return_on_risk": -0.0165,
+   "ror_ci95": [
+    -0.0484,
+    0.0129
+   ],
+   "pnl_5sh": -27.96,
+   "max_dd_5sh": -41.14,
+   "profit_factor": 0.817,
+   "avg_price": 0.905,
+   "monthly": {
+    "2026-09": [
+     273,
+     -0.0224
+    ],
+    "2026-10": [
+     101,
+     0.0053
+    ]
+   }
+  },
+  "S1_bot_taker": {
+   "n": 13,
+   "attempts": 14,
+   "fill_rate": 0.929,
+   "win_rate": 0.462,
+   "mean_payoff_per_share": 0.033,
+   "ci95": [
+    -0.2231,
+    0.2828
+   ],
+   "return_on_risk": 0.077,
+   "ror_ci95": [
+    -0.4971,
+    0.7182
+   ],
+   "pnl_5sh": 2.14,
+   "max_dd_5sh": -5.78,
+   "profit_factor": 1.185,
+   "avg_price": 0.427,
+   "monthly": {
+    "2026-09": [
+     8,
+     0.0139
+    ],
+    "2026-10": [
+     5,
+     0.0635
+    ]
+   }
+  },
+  "S1_bot_maker": {
+   "n": 7,
+   "attempts": 14,
+   "fill_rate": 0.5,
+   "win_rate": 0.0,
+   "mean_payoff_per_share": -0.3021,
+   "ci95": [
+    -0.3977,
+    -0.2149
+   ],
+   "return_on_risk": -1.0,
+   "ror_ci95": [
+    -1.0,
+    -1.0
+   ],
+   "pnl_5sh": -10.57,
+   "max_dd_5sh": -10.57,
+   "profit_factor": 0.0,
+   "avg_price": 0.302,
+   "monthly": {
+    "2026-09": [
+     4,
+     -0.3942
+    ],
+    "2026-10": [
+     3,
+     -0.1793
+    ]
+   }
+  },
+  "S2_taker_theta0.02": {
+   "n": 707,
+   "attempts": 994,
+   "fill_rate": 0.711,
+   "win_rate": 0.233,
+   "mean_payoff_per_share": -0.0062,
+   "ci95": [
+    -0.0273,
+    0.0138
+   ],
+   "return_on_risk": -0.0259,
+   "ror_ci95": [
+    -0.1149,
+    0.0573
+   ],
+   "pnl_5sh": -21.97,
+   "max_dd_5sh": -34.85,
+   "profit_factor": 0.923,
+   "avg_price": 0.239,
+   "monthly": {
+    "2026-09": [
+     498,
+     -0.0064
+    ],
+    "2026-10": [
+     209,
+     -0.0058
+    ]
+   }
+  },
+  "S2_taker_theta0.02_slip1": {
+   "n": 707,
+   "attempts": 994,
+   "fill_rate": 0.711,
+   "win_rate": 0.233,
+   "mean_payoff_per_share": -0.0073,
+   "ci95": [
+    -0.0284,
+    0.0127
+   ],
+   "return_on_risk": -0.0305,
+   "ror_ci95": [
+    -0.1191,
+    0.0525
+   ],
+   "pnl_5sh": -25.91,
+   "max_dd_5sh": -36.56,
+   "profit_factor": 0.91,
+   "avg_price": 0.24,
+   "monthly": {
+    "2026-09": [
+     498,
+     -0.0075
+    ],
+    "2026-10": [
+     209,
+     -0.007
+    ]
+   }
+  },
+  "S2_maker_theta0.02": {
+   "n": 521,
+   "attempts": 995,
+   "fill_rate": 0.524,
+   "win_rate": 0.171,
+   "mean_payoff_per_share": -0.071,
+   "ci95": [
+    -0.0948,
+    -0.0462
+   ],
+   "return_on_risk": -0.2937,
+   "ror_ci95": [
+    -0.3934,
+    -0.1905
+   ],
+   "pnl_5sh": -185.06,
+   "max_dd_5sh": -185.06,
+   "profit_factor": 0.47,
+   "avg_price": 0.242,
+   "monthly": {
+    "2026-09": [
+     356,
+     -0.0777
+    ],
+    "2026-10": [
+     165,
+     -0.0566
+    ]
+   }
+  },
+  "S2_maker_theta0.02_complement": {
+   "n": 630,
+   "attempts": 995,
+   "fill_rate": 0.633,
+   "win_rate": 0.219,
+   "mean_payoff_per_share": -0.0279,
+   "ci95": [
+    -0.0518,
+    -0.0036
+   ],
+   "return_on_risk": -0.1129,
+   "ror_ci95": [
+    -0.2121,
+    -0.0146
+   ],
+   "pnl_5sh": -87.79,
+   "max_dd_5sh": -89.18,
+   "profit_factor": 0.755,
+   "avg_price": 0.247,
+   "monthly": {
+    "2026-09": [
+     438,
+     -0.0316
+    ],
+    "2026-10": [
+     192,
+     -0.0193
+    ]
+   }
+  },
+  "S2_taker_theta0.04": {
+   "n": 653,
+   "attempts": 897,
+   "fill_rate": 0.728,
+   "win_rate": 0.21,
+   "mean_payoff_per_share": -0.0014,
+   "ci95": [
+    -0.0241,
+    0.0201
+   ],
+   "return_on_risk": -0.0065,
+   "ror_ci95": [
+    -0.1125,
+    0.0971
+   ],
+   "pnl_5sh": -4.45,
+   "max_dd_5sh": -36.14,
+   "profit_factor": 0.984,
+   "avg_price": 0.21,
+   "monthly": {
+    "2026-09": [
+     460,
+     -0.0012
+    ],
+    "2026-10": [
+     193,
+     -0.0018
+    ]
+   }
+  },
+  "S2_taker_theta0.04_slip1": {
+   "n": 653,
+   "attempts": 897,
+   "fill_rate": 0.728,
+   "win_rate": 0.21,
+   "mean_payoff_per_share": -0.0025,
+   "ci95": [
+    -0.0252,
+    0.019
+   ],
+   "return_on_risk": -0.0117,
+   "ror_ci95": [
+    -0.1172,
+    0.0912
+   ],
+   "pnl_5sh": -8.14,
+   "max_dd_5sh": -36.4,
+   "profit_factor": 0.971,
+   "avg_price": 0.211,
+   "monthly": {
+    "2026-09": [
+     460,
+     -0.0023
+    ],
+    "2026-10": [
+     193,
+     -0.0029
+    ]
+   }
+  },
+  "S2_maker_theta0.04": {
+   "n": 495,
+   "attempts": 898,
+   "fill_rate": 0.551,
+   "win_rate": 0.154,
+   "mean_payoff_per_share": -0.0672,
+   "ci95": [
+    -0.0918,
+    -0.0408
+   ],
+   "return_on_risk": -0.3044,
+   "ror_ci95": [
+    -0.4156,
+    -0.1852
+   ],
+   "pnl_5sh": -166.26,
+   "max_dd_5sh": -166.26,
+   "profit_factor": 0.503,
+   "avg_price": 0.221,
+   "monthly": {
+    "2026-09": [
+     337,
+     -0.0711
+    ],
+    "2026-10": [
+     158,
+     -0.0588
+    ]
+   }
+  },
+  "S2_maker_theta0.04_complement": {
+   "n": 582,
+   "attempts": 898,
+   "fill_rate": 0.648,
+   "win_rate": 0.199,
+   "mean_payoff_per_share": -0.0269,
+   "ci95": [
+    -0.0519,
+    -0.0015
+   ],
+   "return_on_risk": -0.1191,
+   "ror_ci95": [
+    -0.231,
+    -0.0068
+   ],
+   "pnl_5sh": -78.42,
+   "max_dd_5sh": -80.01,
+   "profit_factor": 0.771,
+   "avg_price": 0.226,
+   "monthly": {
+    "2026-09": [
+     404,
+     -0.0276
+    ],
+    "2026-10": [
+     178,
+     -0.0256
+    ]
+   }
+  },
+  "S2_taker_theta0.06": {
+   "n": 628,
+   "attempts": 843,
+   "fill_rate": 0.745,
+   "win_rate": 0.204,
+   "mean_payoff_per_share": 0.0036,
+   "ci95": [
+    -0.0187,
+    0.0275
+   ],
+   "return_on_risk": 0.0179,
+   "ror_ci95": [
+    -0.0922,
+    0.1383
+   ],
+   "pnl_5sh": 11.23,
+   "max_dd_5sh": -30.2,
+   "profit_factor": 1.042,
+   "avg_price": 0.199,
+   "monthly": {
+    "2026-09": [
+     437,
+     -0.001
+    ],
+    "2026-10": [
+     191,
+     0.0141
+    ]
+   }
+  },
+  "S2_taker_theta0.06_slip1": {
+   "n": 628,
+   "attempts": 843,
+   "fill_rate": 0.745,
+   "win_rate": 0.204,
+   "mean_payoff_per_share": 0.0025,
+   "ci95": [
+    -0.0197,
+    0.0264
+   ],
+   "return_on_risk": 0.0122,
+   "ror_ci95": [
+    -0.0977,
+    0.1318
+   ],
+   "pnl_5sh": 7.71,
+   "max_dd_5sh": -30.47,
+   "profit_factor": 1.029,
+   "avg_price": 0.2,
+   "monthly": {
+    "2026-09": [
+     437,
+     -0.0021
+    ],
+    "2026-10": [
+     191,
+     0.013
+    ]
+   }
+  },
+  "S2_maker_theta0.06": {
+   "n": 471,
+   "attempts": 844,
+   "fill_rate": 0.558,
+   "win_rate": 0.142,
+   "mean_payoff_per_share": -0.0613,
+   "ci95": [
+    -0.0877,
+    -0.0348
+   ],
+   "return_on_risk": -0.3013,
+   "ror_ci95": [
+    -0.4309,
+    -0.1716
+   ],
+   "pnl_5sh": -144.45,
+   "max_dd_5sh": -145.41,
+   "profit_factor": 0.54,
+   "avg_price": 0.204,
+   "monthly": {
+    "2026-09": [
+     319,
+     -0.0654
+    ],
+    "2026-10": [
+     152,
+     -0.0529
+    ]
+   }
+  },
+  "S2_maker_theta0.06_complement": {
+   "n": 556,
+   "attempts": 844,
+   "fill_rate": 0.659,
+   "win_rate": 0.192,
+   "mean_payoff_per_share": -0.0185,
+   "ci95": [
+    -0.0449,
+    0.0078
+   ],
+   "return_on_risk": -0.0876,
+   "ror_ci95": [
+    -0.2153,
+    0.0371
+   ],
+   "pnl_5sh": -51.34,
+   "max_dd_5sh": -59.28,
+   "profit_factor": 0.84,
+   "avg_price": 0.211,
+   "monthly": {
+    "2026-09": [
+     385,
+     -0.019
+    ],
+    "2026-10": [
+     171,
+     -0.0173
+    ]
+   }
+  },
+  "S2_taker_theta0.08": {
+   "n": 606,
+   "attempts": 799,
+   "fill_rate": 0.758,
+   "win_rate": 0.201,
+   "mean_payoff_per_share": 0.0054,
+   "ci95": [
+    -0.0192,
+    0.0292
+   ],
+   "return_on_risk": 0.0274,
+   "ror_ci95": [
+    -0.0972,
+    0.1467
+   ],
+   "pnl_5sh": 16.27,
+   "max_dd_5sh": -28.05,
+   "profit_factor": 1.062,
+   "avg_price": 0.195,
+   "monthly": {
+    "2026-09": [
+     422,
+     0.0013
+    ],
+    "2026-10": [
+     184,
+     0.0146
+    ]
+   }
+  },
+  "S2_taker_theta0.08_slip1": {
+   "n": 606,
+   "attempts": 799,
+   "fill_rate": 0.758,
+   "win_rate": 0.201,
+   "mean_payoff_per_share": 0.0042,
+   "ci95": [
+    -0.0203,
+    0.0282
+   ],
+   "return_on_risk": 0.0215,
+   "ror_ci95": [
+    -0.1024,
+    0.1399
+   ],
+   "pnl_5sh": 12.86,
+   "max_dd_5sh": -28.31,
+   "profit_factor": 1.048,
+   "avg_price": 0.196,
+   "monthly": {
+    "2026-09": [
+     422,
+     0.0002
+    ],
+    "2026-10": [
+     184,
+     0.0134
+    ]
+   }
+  },
+  "S2_maker_theta0.08": {
+   "n": 452,
+   "attempts": 804,
+   "fill_rate": 0.562,
+   "win_rate": 0.124,
+   "mean_payoff_per_share": -0.0694,
+   "ci95": [
+    -0.0962,
+    -0.0413
+   ],
+   "return_on_risk": -0.359,
+   "ror_ci95": [
+    -0.4957,
+    -0.2152
+   ],
+   "pnl_5sh": -156.8,
+   "max_dd_5sh": -156.8,
+   "profit_factor": 0.497,
+   "avg_price": 0.193,
+   "monthly": {
+    "2026-09": [
+     307,
+     -0.0748
+    ],
+    "2026-10": [
+     145,
+     -0.0578
+    ]
+   }
+  },
+  "S2_maker_theta0.08_complement": {
+   "n": 535,
+   "attempts": 804,
+   "fill_rate": 0.665,
+   "win_rate": 0.185,
+   "mean_payoff_per_share": -0.0231,
+   "ci95": [
+    -0.0495,
+    0.0043
+   ],
+   "return_on_risk": -0.111,
+   "ror_ci95": [
+    -0.2412,
+    0.021
+   ],
+   "pnl_5sh": -61.78,
+   "max_dd_5sh": -65.33,
+   "profit_factor": 0.806,
+   "avg_price": 0.208,
+   "monthly": {
+    "2026-09": [
+     371,
+     -0.0258
+    ],
+    "2026-10": [
+     164,
+     -0.0169
+    ]
+   }
+  },
+  "S2_taker_theta0.1": {
+   "n": 593,
+   "attempts": 759,
+   "fill_rate": 0.781,
+   "win_rate": 0.184,
+   "mean_payoff_per_share": 0.0007,
+   "ci95": [
+    -0.0247,
+    0.0267
+   ],
+   "return_on_risk": 0.004,
+   "ror_ci95": [
+    -0.1312,
+    0.1472
+   ],
+   "pnl_5sh": 2.14,
+   "max_dd_5sh": -30.0,
+   "profit_factor": 1.008,
+   "avg_price": 0.182,
+   "monthly": {
+    "2026-09": [
+     415,
+     -0.0054
+    ],
+    "2026-10": [
+     178,
+     0.0149
+    ]
+   }
+  },
+  "S2_taker_theta0.1_slip1": {
+   "n": 593,
+   "attempts": 759,
+   "fill_rate": 0.781,
+   "win_rate": 0.184,
+   "mean_payoff_per_share": -0.0004,
+   "ci95": [
+    -0.0258,
+    0.0255
+   ],
+   "return_on_risk": -0.0023,
+   "ror_ci95": [
+    -0.1363,
+    0.1397
+   ],
+   "pnl_5sh": -1.25,
+   "max_dd_5sh": -30.32,
+   "profit_factor": 0.995,
+   "avg_price": 0.183,
+   "monthly": {
+    "2026-09": [
+     415,
+     -0.0065
+    ],
+    "2026-10": [
+     178,
+     0.0137
+    ]
+   }
+  },
+  "S2_maker_theta0.1": {
+   "n": 437,
+   "attempts": 759,
+   "fill_rate": 0.576,
+   "win_rate": 0.117,
+   "mean_payoff_per_share": -0.0743,
+   "ci95": [
+    -0.1017,
+    -0.0463
+   ],
+   "return_on_risk": -0.389,
+   "ror_ci95": [
+    -0.5333,
+    -0.2451
+   ],
+   "pnl_5sh": -162.37,
+   "max_dd_5sh": -162.37,
+   "profit_factor": 0.472,
+   "avg_price": 0.191,
+   "monthly": {
+    "2026-09": [
+     298,
+     -0.0808
+    ],
+    "2026-10": [
+     139,
+     -0.0603
+    ]
+   }
+  },
+  "S2_maker_theta0.1_complement": {
+   "n": 514,
+   "attempts": 759,
+   "fill_rate": 0.677,
+   "win_rate": 0.177,
+   "mean_payoff_per_share": -0.0259,
+   "ci95": [
+    -0.0544,
+    0.0034
+   ],
+   "return_on_risk": -0.1275,
+   "ror_ci95": [
+    -0.2691,
+    0.0166
+   ],
+   "pnl_5sh": -66.49,
+   "max_dd_5sh": -74.08,
+   "profit_factor": 0.788,
+   "avg_price": 0.203,
+   "monthly": {
+    "2026-09": [
+     356,
+     -0.0321
+    ],
+    "2026-10": [
+     158,
+     -0.0119
+    ]
+   }
+  }
+ },
+ "frozen_theta": 0.08
+}

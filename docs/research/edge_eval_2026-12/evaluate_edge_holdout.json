@@ -1,0 +1,329 @@
+{
+ "stage": "holdout",
+ "n_windows": 1104,
+ "dropped": {
+  "incomplete": 0
+ },
+ "binance_vs_official_agreement": 0.8813,
+ "frozen_theta": 0.08,
+ "results": {
+  "S0_market_calibration": {
+   "tau_8_45": {
+    "0.0-0.1": [
+     11414,
+     -0.0062
+    ],
+    "0.1-0.2": [
+     5259,
+     -0.0118
+    ],
+    "0.2-0.3": [
+     4372,
+     -0.0351
+    ],
+    "0.3-0.4": [
+     3346,
+     0.0235
+    ],
+    "0.4-0.5": [
+     3392,
+     0.0158
+    ],
+    "0.5-0.6": [
+     3625,
+     -0.0355
+    ],
+    "0.6-0.7": [
+     3744,
+     -0.0517
+    ],
+    "0.7-0.8": [
+     4342,
+     0.0104
+    ],
+    "0.8-0.9": [
+     8410,
+     0.0186
+    ],
+    "0.9-1.0": [
+     30548,
+     0.0108
+    ]
+   },
+   "tau_46_299": {
+    "0.0-0.1": [
+     45314,
+     -0.0052
+    ],
+    "0.1-0.2": [
+     71870,
+     0.0013
+    ],
+    "0.2-0.3": [
+     102061,
+     -0.0024
+    ],
+    "0.3-0.4": [
+     115980,
+     -0.0061
+    ],
+    "0.4-0.5": [
+     138368,
+     -0.014
+    ],
+    "0.5-0.6": [
+     163476,
+     0.0007
+    ],
+    "0.6-0.7": [
+     155551,
+     -0.0003
+    ],
+    "0.7-0.8": [
+     139088,
+     -0.0051
+    ],
+    "0.8-0.9": [
+     145540,
+     -0.0079
+    ],
+    "0.9-1.0": [
+     193687,
+     0.0029
+    ]
+   }
+  },
+  "B1_favourite_tau30": {
+   "n": 168,
+   "attempts": 632,
+   "fill_rate": 0.266,
+   "win_rate": 0.905,
+   "mean_payoff_per_share": 0.0178,
+   "ci95": [
+    -0.0232,
+    0.0533
+   ],
+   "return_on_risk": 0.02,
+   "ror_ci95": [
+    -0.0264,
+    0.0601
+   ],
+   "pnl_5sh": 14.92,
+   "max_dd_5sh": -16.18,
+   "profit_factor": 1.28,
+   "avg_price": 0.885,
+   "monthly": {
+    "2026-11": [
+     168,
+     0.0178
+    ]
+   }
+  },
+  "S1_bot_taker": {
+   "n": 16,
+   "attempts": 22,
+   "fill_rate": 0.727,
+   "win_rate": 0.438,
+   "mean_payoff_per_share": 0.0619,
+   "ci95": [
+    -0.1667,
+    0.2962
+   ],
+   "return_on_risk": 0.1647,
+   "ror_ci95": [
+    -0.467,
+    0.8399
+   ],
+   "pnl_5sh": 4.95,
+   "max_dd_5sh": -8.46,
+   "profit_factor": 1.346,
+   "avg_price": 0.371,
+   "monthly": {
+    "2026-11": [
+     16,
+     0.0619
+    ]
+   }
+  },
+  "S1_bot_maker": {
+   "n": 16,
+   "attempts": 22,
+   "fill_rate": 0.727,
+   "win_rate": 0.375,
+   "mean_payoff_per_share": -0.0101,
+   "ci95": [
+    -0.2238,
+    0.1893
+   ],
+   "return_on_risk": -0.0263,
+   "ror_ci95": [
+    -0.6282,
+    0.4768
+   ],
+   "pnl_5sh": -0.81,
+   "max_dd_5sh": -9.53,
+   "profit_factor": 0.95,
+   "avg_price": 0.385,
+   "monthly": {
+    "2026-11": [
+     16,
+     -0.0101
+    ]
+   }
+  },
+  "S2_taker_theta0.08": {
+   "n": 308,
+   "attempts": 441,
+   "fill_rate": 0.698,
+   "win_rate": 0.205,
+   "mean_payoff_per_share": 0.0045,
+   "ci95": [
+    -0.0292,
+    0.0397
+   ],
+   "return_on_risk": 0.0227,
+   "ror_ci95": [
+    -0.15,
+    0.1985
+   ],
+   "pnl_5sh": 6.99,
+   "max_dd_5sh": -24.12,
+   "profit_factor": 1.049,
+   "avg_price": 0.197,
+   "monthly": {
+    "2026-11": [
+     308,
+     0.0045
+    ]
+   }
+  },
+  "S2_taker_theta0.08_slip1": {
+   "n": 308,
+   "attempts": 441,
+   "fill_rate": 0.698,
+   "win_rate": 0.205,
+   "mean_payoff_per_share": 0.003,
+   "ci95": [
+    -0.0307,
+    0.0383
+   ],
+   "return_on_risk": 0.0151,
+   "ror_ci95": [
+    -0.157,
+    0.1893
+   ],
+   "pnl_5sh": 4.68,
+   "max_dd_5sh": -25.24,
+   "profit_factor": 1.032,
+   "avg_price": 0.199,
+   "monthly": {
+    "2026-11": [
+     308,
+     0.003
+    ]
+   }
+  },
+  "S2_maker_theta0.08": {
+   "n": 224,
+   "attempts": 442,
+   "fill_rate": 0.507,
+   "win_rate": 0.174,
+   "mean_payoff_per_share": -0.0576,
+   "ci95": [
+    -0.0954,
+    -0.0172
+   ],
+   "return_on_risk": -0.2485,
+   "ror_ci95": [
+    -0.4197,
+    -0.0723
+   ],
+   "pnl_5sh": -64.47,
+   "max_dd_5sh": -68.19,
+   "profit_factor": 0.604,
+   "avg_price": 0.232,
+   "monthly": {
+    "2026-11": [
+     224,
+     -0.0576
+    ]
+   }
+  },
+  "S2_maker_theta0.08_complement": {
+   "n": 271,
+   "attempts": 442,
+   "fill_rate": 0.613,
+   "win_rate": 0.207,
+   "mean_payoff_per_share": -0.0211,
+   "ci95": [
+    -0.0596,
+    0.018
+   ],
+   "return_on_risk": -0.0927,
+   "ror_ci95": [
+    -0.2606,
+    0.0787
+   ],
+   "pnl_5sh": -28.61,
+   "max_dd_5sh": -32.98,
+   "profit_factor": 0.831,
+   "avg_price": 0.228,
+   "monthly": {
+    "2026-11": [
+     271,
+     -0.0211
+    ]
+   }
+  }
+ },
+ "decision": [
+  {
+   "strategy": "S2_taker_theta0.08",
+   "holdout": {
+    "n": 308,
+    "mean_payoff_per_share": 0.0045,
+    "ci95": [
+     -0.0292,
+     0.0397
+    ]
+   },
+   "dev_val_means": [
+    0.0054,
+    0.0195
+   ],
+   "edge_demonstrated": false
+  },
+  {
+   "strategy": "S1_bot_taker",
+   "holdout": {
+    "n": 16,
+    "mean_payoff_per_share": 0.0619,
+    "ci95": [
+     -0.1667,
+     0.2962
+    ]
+   },
+   "dev_val_means": [
+    0.033,
+    0.2519
+   ],
+   "edge_demonstrated": false
+  },
+  {
+   "strategy": "S1_bot_maker",
+   "holdout": {
+    "n": 16,
+    "mean_payoff_per_share": -0.0101,
+    "ci95": [
+     -0.2238,
+     0.1893
+    ]
+   },
+   "dev_val_means": [
+    -0.3021,
+    0.2386
+   ],
+   "edge_demonstrated": false
+  }
+ ]
+}
